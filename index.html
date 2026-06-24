@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Рахат — Аналитика и управление</title>
+<style>
+  :root{
+    --bg:#0f1117; --panel:#171a24; --panel2:#1e2230; --border:#2a2f3f;
+    --text:#e8eaf0; --muted:#9197a8; --accent:#4f7cff; --green:#3ecf8e;
+    --yellow:#f5b942; --red:#f0556b;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{
+    font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;
+    background:var(--bg); color:var(--text); min-height:100vh;
+  }
+  header{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:16px 24px; background:var(--panel); border-bottom:1px solid var(--border);
+    position:sticky; top:0; z-index:10;
+  }
+  header h1{font-size:18px; font-weight:600;}
+  header h1 span{color:var(--accent);}
+  .layout{display:flex; min-height:calc(100vh - 57px);}
+  nav{
+    width:220px; background:var(--panel); border-right:1px solid var(--border);
+    padding:16px 0; flex-shrink:0;
+  }
+  nav button{
+    display:flex; align-items:center; gap:10px; width:100%; text-align:left;
+    background:none; border:none; color:var(--muted); padding:12px 20px;
+    font-size:14px; cursor:pointer; border-left:3px solid transparent;
+  }
+  nav button:hover{color:var(--text); background:var(--panel2);}
+  nav button.active{color:var(--text); background:var(--panel2); border-left-color:var(--accent);}
+  main{flex:1; padding:24px; overflow-x:auto;}
+  .view{display:none;}
+  .view.active{display:block;}
+  h2{font-size:20px; margin-bottom:16px;}
+  .grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:14px; margin-bottom:24px;}
+  .card{
+    background:var(--panel); border:1px solid var(--border); border-radius:10px;
+    padding:16px 18px;
+  }
+  .card .label{font-size:12px; color:var(--muted); margin-bottom:8px; text-transform:uppercase; letter-spacing:.04em;}
+  .card .value{font-size:26px; font-weight:700;}
+  .card .sub{font-size:12px; margin-top:6px;}
+  .sub.up{color:var(--green);}
+  .sub.down{color:var(--red);}
+  .panel{
+    background:var(--panel); border:1px solid var(--border); border-radius:10px;
+    padding:18px; margin-bottom:20px;
+  }
+  .panel h3{font-size:15px; margin-bottom:14px; color:var(--text);}
+  table{width:100%; border-collapse:collapse; font-size:13px;}
+  th,td{padding:9px 10px; text-align:left; border-bottom:1px solid var(--border);}
+  th{color:var(--muted); font-weight:500; font-size:12px; text-transform:uppercase;}
+  tr:hover td{background:var(--panel2);}
+  .badge{padding:3px 9px; border-radius:20px; font-size:11px; font-weight:600;}
+  .badge.green{background:rgba(62,207,142,.15); color:var(--green);}
+  .badge.yellow{background:rgba(245,185,66,.15); color:var(--yellow);}
+  .badge.red{background:rgba(240,85,107,.15); color:var(--red);}
+  .funnel{display:flex; flex-direction:column; gap:8px; max-width:600px;}
+  .funnel-step{
+    background:linear-gradient(90deg, var(--accent), var(--panel2));
+    border-radius:6px; padding:12px 16px; display:flex; justify-content:space-between;
+    font-size:14px; color:#fff;
+  }
+  .funnel-step .pct{font-size:12px; opacity:.85;}
+  .bar-row{display:flex; align-items:center; gap:10px; margin-bottom:8px;}
+  .bar-track{flex:1; height:10px; background:var(--panel2); border-radius:6px; overflow:hidden;}
+  .bar-fill{height:100%; border-radius:6px;}
+  .toolbar{display:flex; gap:10px; margin-bottom:16px; flex-wrap:wrap; align-items:center;}
+  select, input[type=text]{
+    background:var(--panel2); border:1px solid var(--border); color:var(--text);
+    padding:8px 10px; border-radius:6px; font-size:13px;
+  }
+  button.btn{
+    background:var(--accent); border:none; color:#fff; padding:8px 16px;
+    border-radius:6px; font-size:13px; cursor:pointer; font-weight:600;
+  }
+  button.btn.secondary{background:var(--panel2); color:var(--text); border:1px solid var(--border);}
+  button.btn:hover{opacity:.9;}
+  .progress-wrap{display:flex; align-items:center; gap:12px; margin-bottom:18px;}
+  .progress-track{flex:1; height:18px; background:var(--panel2); border-radius:10px; overflow:hidden;}
+  .progress-fill{height:100%; background:var(--green); border-radius:10px; transition:width .4s;}
+  .checkbox-cell{text-align:center;}
+  .upload-zone{
+    border:2px dashed var(--border); border-radius:10px; padding:40px;
+    text-align:center; color:var(--muted); cursor:pointer; transition:.2s;
+  }
+  .upload-zone.drag{border-color:var(--accent); color:var(--text); background:rgba(79,124,255,.06);}
+  .upload-list{margin-top:16px;}
+  .upload-list li{font-size:13px; padding:8px 0; border-bottom:1px solid var(--border); color:var(--muted);}
+  .heatmap{display:grid; grid-template-columns:60px repeat(7,1fr); gap:4px; font-size:11px;}
+  .heatmap .hcell{padding:6px 4px; text-align:center; border-radius:4px; color:var(--muted);}
+  .heatmap .hlabel{display:flex; align-items:center; color:var(--muted); font-size:11px;}
+  small.muted{color:var(--muted);}
+  .twocol{display:grid; grid-template-columns:1.3fr 1fr; gap:20px;}
+  @media(max-width:900px){.twocol{grid-template-columns:1fr;} .layout{flex-direction:column;} nav{width:100%; display:flex; overflow-x:auto;} nav button{white-space:nowrap;}}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🦷 Рахат <span>| Аналитика</span></h1>
+  <div style="display:flex; align-items:center; gap:14px;">
+    <select id="branchSelect" style="min-width:220px;"></select>
+    <small class="muted" id="todayLabel"></small>
+    <button class="btn secondary" onclick="exportInfo()">Экспорт</button>
+  </div>
+</header>
+
+<div class="layout">
+  <nav id="nav">
+    <button data-view="dashboard" class="active">📊 Дашборд</button>
+    <button data-view="funnel">🔀 Воронка</button>
+    <button data-view="chairs">🪑 Загрузка кресел</button>
+    <button data-view="marketing">📣 Маркетинг</button>
+    <button data-view="callcenter">☎️ Колл-центр</button>
+    <button data-view="tasks">✅ Задачи</button>
+    <button data-view="upload">📁 Загрузка данных</button>
+  </nav>
+
+  <main>
+
+    <div class="panel" id="noDataBanner" style="display:none; border-color:var(--yellow);">
+      ⚠️ Для филиала <b id="noDataBranchName"></b> пока нет загруженных данных. Показана заглушка/пусто.
+      Перейди в раздел «📁 Загрузка данных» и загрузи Excel-файлы по этому филиалу
+      (выручка, первичные пациенты, загрузка кресел, воронка, звонки Бинотел, маркетинг).
+    </div>
+
+    <!-- DASHBOARD -->
+    <section class="view active" id="view-dashboard">
+      <h2>Главный дашборд <small class="muted" id="dashBranchLabel" style="font-size:14px;"></small></h2>
+      <div class="grid" id="dashCards"></div>
+
+      <div class="panel">
+        <h3>⚠️ Алерты — отклонение от плана &gt;10%</h3>
+        <table>
+          <tr><th>Показатель</th><th>Факт</th><th>План</th><th>Отклонение</th></tr>
+          <tbody id="alertsTable"></tbody>
+        </table>
+      </div>
+
+      <div class="panel">
+        <h3>Структура выручки по направлениям</h3>
+        <div id="revenueBars"></div>
+      </div>
+    </section>
+
+    <!-- FUNNEL -->
+    <section class="view" id="view-funnel">
+      <h2>Воронка пациентов</h2>
+      <div class="panel">
+        <h3>Заявки → Состоявшиеся → Первичные записи → Первичные оплаты → Повторные</h3>
+        <div class="funnel" id="funnelSteps"></div>
+      </div>
+
+      <div class="twocol">
+        <div class="panel">
+          <h3>Конверсия первичных по врачам</h3>
+          <table>
+            <tr><th>Врач</th><th>Записи</th><th>Оплаты</th><th>Конверсия</th></tr>
+            <tbody id="doctorsConvTable"></tbody>
+          </table>
+        </div>
+        <div class="panel">
+          <h3>Незавершённые пациенты</h3>
+          <div class="toolbar">
+            <select id="filterDays">
+              <option value="all">Все</option>
+              <option value="30">30 дней</option>
+              <option value="60">60 дней</option>
+              <option value="90">90+ дней</option>
+            </select>
+          </div>
+          <table>
+            <tr><th>Пациент</th><th>Давность</th><th>Статус</th><th></th></tr>
+            <tbody id="unfinishedTable"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- CHAIRS -->
+    <section class="view" id="view-chairs">
+      <h2>Загрузка кресел</h2>
+      <div class="panel">
+        <h3>Загрузка по врачам</h3>
+        <table>
+          <tr><th>Врач</th><th>По графику, ч</th><th>Занятость расписания</th><th>Факт. загрузка</th><th>Статус</th></tr>
+          <tbody id="chairsTable"></tbody>
+        </table>
+      </div>
+      <div class="panel">
+        <h3>Недополученная выручка за пустые кресла</h3>
+        <div class="value" style="font-size:28px; color:var(--red);" id="lostChairRevenue">—</div>
+        <small class="muted">Расчёт на основе среднего чека и доли простаивающего времени</small>
+      </div>
+    </section>
+
+    <!-- MARKETING -->
+    <section class="view" id="view-marketing">
+      <h2>Маркетинговая аналитика</h2>
+      <div class="grid" id="adsCards"></div>
+      <div class="twocol">
+        <div class="panel">
+          <h3>Каналы привлечения (звонки Бинотел)</h3>
+          <table>
+            <tr><th>Канал</th><th>Звонки</th><th>Доля</th></tr>
+            <tbody id="callChannelsTable"></tbody>
+          </table>
+        </div>
+        <div class="panel">
+          <h3>2ГИС мониторинг</h3>
+          <table id="gisTable"></table>
+        </div>
+      </div>
+      <div class="panel">
+        <h3>WhatsApp (Wazzup)</h3>
+        <div class="grid" id="waCards"></div>
+      </div>
+    </section>
+
+    <!-- CALL CENTER -->
+    <section class="view" id="view-callcenter">
+      <h2>Аналитика колл-центра</h2>
+      <div class="panel">
+        <h3>KPI менеджеров</h3>
+        <table>
+          <tr><th>Менеджер</th><th>Принято звонков</th><th>Конверсия → запись</th><th>Ср. время ответа</th><th>Оценка чек-листа</th></tr>
+          <tbody id="managersTable"></tbody>
+        </table>
+      </div>
+      <div class="twocol">
+        <div class="panel">
+          <h3>Недозвоны — не перезвонено</h3>
+          <table>
+            <tr><th>Номер</th><th>Время пропуска</th><th>Канал</th><th></th></tr>
+            <tbody id="missedCallsTable"></tbody>
+          </table>
+          <small class="muted" id="missedCallsNote"></small>
+        </div>
+        <div class="panel">
+          <h3>Чек-лист оценки звонка</h3>
+          <ul style="font-size:13px; line-height:1.9; color:var(--text); padding-left:18px;">
+            <li>Приветствие по скрипту</li>
+            <li>Выявление запроса</li>
+            <li>Предложение 2 вариантов времени</li>
+            <li>Фиксация в системе</li>
+            <li>Напоминание отправлено</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- TASKS -->
+    <section class="view" id="view-tasks">
+      <h2>Трекер задач</h2>
+      <div class="progress-wrap">
+        <span id="taskProgressLabel" style="font-size:13px; color:var(--muted); white-space:nowrap;"></span>
+        <div class="progress-track"><div class="progress-fill" id="taskProgressFill"></div></div>
+      </div>
+      <div class="toolbar">
+        <select id="taskDeptFilter"><option value="all">Все отделы</option></select>
+        <select id="taskStatusFilter">
+          <option value="all">Все статусы</option>
+          <option value="done">Сделано</option>
+          <option value="open">Не сделано</option>
+        </select>
+        <input type="text" id="taskSearch" placeholder="Поиск по названию...">
+        <button class="btn" onclick="addTask()">+ Новая задача</button>
+      </div>
+      <div class="panel">
+        <table>
+          <tr><th></th><th>Задача</th><th>Ответственный</th><th>Отдел</th><th>Дедлайн</th><th>Приоритет</th><th>Статус</th></tr>
+          <tbody id="tasksTable"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- UPLOAD -->
+    <section class="view" id="view-upload">
+      <h2>Загрузка данных</h2>
+      <div class="panel">
+        <div class="toolbar">
+          <label for="uploadBranchSelect" style="font-size:13px; color:var(--muted);">Филиал:</label>
+          <select id="uploadBranchSelect"></select>
+        </div>
+        <div class="upload-zone" id="uploadZone">
+          📁 Перетащите Excel-файл (.xlsx) сюда или нажмите для выбора<br>
+          <small class="muted">Поддерживаются: выручка/1С, первичные пациенты, загрузка кресел, воронка с %, звонки Бинотел, маркетинг/таргет</small>
+          <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" style="display:none">
+        </div>
+        <ul class="upload-list" id="uploadHistory"></ul>
+        <small class="muted">Сейчас реальные данные загружены только для филиала «Абая, 58А». Для остальных 6 точек загрузи файлы — после загрузки замени значения в <code>BRANCH_DATA</code> в index.html.</small>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<script>
+document.getElementById('todayLabel').textContent = new Date().toLocaleDateString('ru-RU', {day:'numeric', month:'long', year:'numeric'});
+
+// ---- Navigation ----
+document.querySelectorAll('#nav button').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('#nav button').forEach(b=>b.classList.remove('active'));
+    document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('view-'+btn.dataset.view).classList.add('active');
+  });
+});
+
+// ---- Branches (из rstom.kz, 7 точек: Алматы x6 + Астана) ----
+const BRANCHES = [
+  {id:'chaikovskogo', name:'Чайковского, 15а (Алматы)'},
+  {id:'alfarabi',      name:'Аль-Фараби 17, Нурлы-Тау 4Б (Алматы)'},
+  {id:'abaya',         name:'Абая, 58А (Алматы)'},
+  {id:'taugul',        name:'Таугуль, 46/1 (Алматы)'},
+  {id:'zhetysu',       name:'Жетысу-3, 2а (Алматы)'},
+  {id:'zorge',         name:'Р. Зорге, 8а (Алматы)'},
+  {id:'astana',        name:'ЖК "Москва" (Астана)'},
+];
+
+// Данные есть только по филиалу "Абая" (из PRD/выгрузок на рабочем столе).
+// Остальные филиалы — null, пока не загружены реальные файлы.
+const BRANCH_DATA = {
+  abaya: {
+    revenueFact: 38.2, revenuePlan: 43.5,
+    primaryFact: 156, primaryTarget: 203,
+    funnelConv: 55.6, ebitda: 21, chairsLoadPct: 23.5, gisPosition: 166, gisPositionPrev: 221,
+    revenueByDirection: [
+      {name:'Терапия', value:9.8, margin:42}, {name:'Ортопедия', value:11.2, margin:55},
+      {name:'Имплантация', value:8.4, margin:48}, {name:'Ортодонтия', value:5.1, margin:38},
+      {name:'Хирургия', value:2.6, margin:35}, {name:'Рентген', value:1.1, margin:60},
+    ],
+    funnelSteps: [
+      {name:'Заявки', value:1240}, {name:'Состоявшиеся', value:980},
+      {name:'Первичные записи', value:702}, {name:'Первичные оплаты', value:390},
+      {name:'Повторные', value:610},
+    ],
+    doctors: [
+      {name:'Иванова А.С.', records:62, paid:46}, {name:'Сериков Б.К.', records:54, paid:41},
+      {name:'Балташев Азиз', records:8, paid:3}, {name:'Нурланова Д.Е.', records:71, paid:52},
+      {name:'Касымов Р.Т.', records:49, paid:30},
+    ],
+    unfinished: [
+      {name:'Ахметова С.', days:25, status:'не начал'}, {name:'Тулегенов М.', days:45, status:'прервал'},
+      {name:'Жанбекова К.', days:72, status:'не начал'}, {name:'Сатыбалдиев Е.', days:95, status:'отказался'},
+      {name:'Омарова Г.', days:33, status:'прервал'},
+    ],
+    chairs: [
+      {name:'Иванова А.С.', hours:160, schedule:78, actual:52}, {name:'Сериков Б.К.', hours:150, schedule:64, actual:41},
+      {name:'Балташев Азиз', hours:140, schedule:12, actual:0.3}, {name:'Нурланова Д.Е.', hours:170, schedule:81, actual:58},
+      {name:'Касымов Р.Т.', hours:155, schedule:55, actual:34},
+    ],
+    lostChairRevenue: 18.6,
+    ads:{google:{spend:540, cpl:14.2}, meta:{spend:480, cpl:19.8}, tiktok:{spend:310, cpl:26.5}, instagram:{calls:14, spend:654}},
+    callChannels: [
+      {name:'2ГИС', calls:412, share:34}, {name:'Google Maps', calls:298, share:25},
+      {name:'Сайт', calls:210, share:17}, {name:'Instagram', calls:14, share:1},
+      {name:'Колл-центр (повторные)', calls:180, share:15}, {name:'Прочие', calls:96, share:8},
+    ],
+    gis:{position:166, positionPrev:221, calls:412, views:3210, routes:540, reviews:112, rating:4.6},
+    whatsapp:{incoming:903, outgoingByManagers:24, avgResponseMin:9, within5minPct:41},
+    managers: [
+      {name:'Айгерим С.', calls:312, conv:68, speed:14, score:4.4},
+      {name:'Данияр К.', calls:280, conv:51, speed:22, score:3.6},
+      {name:'Жанна Т.', calls:298, conv:74, speed:11, score:4.8},
+    ],
+    missedCalls: [
+      {phone:'+7 701 *** 22 14', time:'сегодня, 10:42', channel:'2ГИС'},
+      {phone:'+7 707 *** 88 03', time:'сегодня, 11:15', channel:'Google Maps'},
+      {phone:'+7 747 *** 41 90', time:'вчера, 17:02', channel:'Сайт'},
+    ],
+    missedCallsTotalPerMonth: 347,
+  },
+};
+
+let currentBranch = 'abaya';
+
+// ---- Branch selector ----
+const branchSelect = document.getElementById('branchSelect');
+branchSelect.innerHTML = BRANCHES.map(b=>`<option value="${b.id}">${b.name}</option>`).join('')
+  + `<option value="__all__">Все 7 филиалов (свод)</option>`;
+branchSelect.value = currentBranch;
+branchSelect.addEventListener('change', ()=>{ currentBranch = branchSelect.value; renderBranch(); });
+
+function fmtM(v){ return v.toFixed(1).replace('.0','') + 'М ₸'; }
+function pctDelta(fact, plan){ return Math.round((fact-plan)/plan*100); }
+
+function renderBranch(){
+  const branchMeta = BRANCHES.find(b=>b.id===currentBranch);
+  const label = currentBranch==='__all__' ? 'Все 7 филиалов (свод)' : (branchMeta ? branchMeta.name : currentBranch);
+  const d = currentBranch==='__all__' ? BRANCH_DATA.abaya : BRANCH_DATA[currentBranch];
+  const hasData = !!d;
+
+  document.getElementById('dashBranchLabel').textContent = '— ' + label;
+  const banner = document.getElementById('noDataBanner');
+  if(!hasData){
+    banner.style.display = 'block';
+    document.getElementById('noDataBranchName').textContent = label;
+  } else {
+    banner.style.display = currentBranch==='__all__' ? 'block' : 'none';
+    if(currentBranch==='__all__') document.getElementById('noDataBranchName').textContent = 'остальных 6 точек (показан только филиал Абая как пример)';
+  }
+
+  renderDashboard(d);
+  renderFunnel(d);
+  renderChairs(d);
+  renderMarketing(d);
+  renderCallCenter(d);
+}
+
+function emptyRow(cols){ return `<tr><td colspan="${cols}" style="color:var(--muted); text-align:center; padding:20px;">Нет данных — загрузите файлы для этого филиала</td></tr>`; }
+
+function renderDashboard(d){
+  if(!d){
+    document.getElementById('dashCards').innerHTML = ['Выручка','Первичные пациенты','Конверсия воронки','EBITDA','Загрузка кресел','Позиция в 2ГИС']
+      .map(label=>`<div class="card"><div class="label">${label}</div><div class="value">—</div><div class="sub">нет данных</div></div>`).join('');
+    document.getElementById('alertsTable').innerHTML = emptyRow(4);
+    document.getElementById('revenueBars').innerHTML = '<small class="muted">Нет данных</small>';
+    return;
+  }
+  const revDelta = pctDelta(d.revenueFact, d.revenuePlan);
+  const primDelta = pctDelta(d.primaryFact, d.primaryTarget);
+  document.getElementById('dashCards').innerHTML = `
+    <div class="card"><div class="label">Выручка (факт/план)</div><div class="value">${fmtM(d.revenueFact)}</div>
+      <div class="sub ${revDelta<0?'down':'up'}">${revDelta<0?'▼':'▲'} ${revDelta}% от плана (${fmtM(d.revenuePlan)})</div></div>
+    <div class="card"><div class="label">Первичные пациенты</div><div class="value">${d.primaryFact} <small class="muted" style="font-size:14px;">/ ${d.primaryTarget}</small></div>
+      <div class="sub ${primDelta<0?'down':'up'}">${primDelta<0?'▼':'▲'} ${primDelta}% от цели</div></div>
+    <div class="card"><div class="label">Конверсия воронки</div><div class="value">${d.funnelConv}%</div><div class="sub down">▼ цель ≥70%</div></div>
+    <div class="card"><div class="label">EBITDA</div><div class="value">${d.ebitda}%</div><div class="sub down">▼ цель ≥35%</div></div>
+    <div class="card"><div class="label">Загрузка кресел</div><div class="value">${d.chairsLoadPct}%</div><div class="sub down">▼ цель ≥40%</div></div>
+    <div class="card"><div class="label">Позиция в 2ГИС</div><div class="value">${d.gisPosition}</div><div class="sub down">▼ цель ≤80 (было ${d.gisPositionPrev})</div></div>
+  `;
+  document.getElementById('alertsTable').innerHTML = `
+    <tr><td>Выручка</td><td>${fmtM(d.revenueFact)}</td><td>${fmtM(d.revenuePlan)}</td><td><span class="badge red">${revDelta}%</span></td></tr>
+    <tr><td>Первичные пациенты</td><td>${d.primaryFact}</td><td>${d.primaryTarget}</td><td><span class="badge red">${primDelta}%</span></td></tr>
+    <tr><td>EBITDA</td><td>${d.ebitda}%</td><td>35%</td><td><span class="badge red">${pctDelta(d.ebitda,35)}%</span></td></tr>
+  `;
+  const maxRev = Math.max(...d.revenueByDirection.map(x=>x.value));
+  document.getElementById('revenueBars').innerHTML = d.revenueByDirection.map(x=>`
+    <div class="bar-row">
+      <div style="width:110px; font-size:13px;">${x.name}</div>
+      <div class="bar-track"><div class="bar-fill" style="width:${(x.value/maxRev*100).toFixed(0)}%; background:var(--accent);"></div></div>
+      <div style="width:110px; font-size:12px; color:var(--muted); text-align:right;">${x.value}М ₸ · маржа ${x.margin}%</div>
+    </div>
+  `).join('');
+}
+
+function renderFunnel(d){
+  if(!d){
+    document.getElementById('funnelSteps').innerHTML = '<small class="muted">Нет данных</small>';
+    document.getElementById('doctorsConvTable').innerHTML = emptyRow(4);
+    document.getElementById('unfinishedTable').innerHTML = emptyRow(4);
+    return;
+  }
+  document.getElementById('funnelSteps').innerHTML = d.funnelSteps.map((s,i)=>{
+    const pct = i===0 ? 100 : Math.round(s.value/d.funnelSteps[0].value*100);
+    return `<div class="funnel-step" style="width:${100-i*8}%;"><span>${s.name} — ${s.value}</span><span class="pct">${pct}%</span></div>`;
+  }).join('');
+  document.getElementById('doctorsConvTable').innerHTML = d.doctors.map(doc=>{
+    const conv = Math.round(doc.paid/doc.records*100);
+    const cls = conv>=70?'green':conv>=40?'yellow':'red';
+    return `<tr><td>${doc.name}</td><td>${doc.records}</td><td>${doc.paid}</td><td><span class="badge ${cls}">${conv}%</span></td></tr>`;
+  }).join('');
+  renderUnfinished('all', d);
+  document.getElementById('filterDays').onchange = e=>renderUnfinished(e.target.value, d);
+}
+
+function renderUnfinished(filter, d){
+  if(!d) return;
+  const filtered = d.unfinished.filter(p=>{
+    if(filter==='all') return true;
+    if(filter==='30') return p.days<=30;
+    if(filter==='60') return p.days>30 && p.days<=60;
+    if(filter==='90') return p.days>60;
+  });
+  document.getElementById('unfinishedTable').innerHTML = filtered.map(p=>`
+    <tr><td>${p.name}</td><td>${p.days} дн.</td><td>${p.status}</td>
+    <td><button class="btn secondary" style="padding:4px 10px;" onclick="alert('Открыть WhatsApp/звонок для ${p.name}')">WA / Звонок</button></td></tr>
+  `).join('');
+}
+
+function statusBadge(v){
+  if(v<20) return '<span class="badge red">Низкая</span>';
+  if(v<40) return '<span class="badge yellow">Средняя</span>';
+  return '<span class="badge green">Хорошая</span>';
+}
+
+function renderChairs(d){
+  if(!d){
+    document.getElementById('chairsTable').innerHTML = emptyRow(5);
+    document.getElementById('lostChairRevenue').textContent = '—';
+    return;
+  }
+  document.getElementById('chairsTable').innerHTML = d.chairs.map(c=>`
+    <tr><td>${c.name}</td><td>${c.hours}</td><td>${c.schedule}%</td><td>${c.actual}%</td><td>${statusBadge(c.actual)}</td></tr>
+  `).join('');
+  document.getElementById('lostChairRevenue').textContent = `≈ ${d.lostChairRevenue}М ₸ / мес`;
+}
+
+function renderMarketing(d){
+  if(!d){
+    document.getElementById('adsCards').innerHTML = ['Google Ads','Meta Ads','TikTok Ads','Instagram (орг.)']
+      .map(l=>`<div class="card"><div class="label">${l}</div><div class="value">—</div></div>`).join('');
+    document.getElementById('callChannelsTable').innerHTML = emptyRow(3);
+    document.getElementById('gisTable').innerHTML = emptyRow(2);
+    document.getElementById('waCards').innerHTML = ['Входящие','Исходящие','Среднее время ответа','Обработано в 5 мин']
+      .map(l=>`<div class="card"><div class="label">${l}</div><div class="value">—</div></div>`).join('');
+    return;
+  }
+  document.getElementById('adsCards').innerHTML = `
+    <div class="card"><div class="label">Google Ads</div><div class="value">$${d.ads.google.spend}</div><div class="sub">CPL: $${d.ads.google.cpl}</div></div>
+    <div class="card"><div class="label">Meta Ads</div><div class="value">$${d.ads.meta.spend}</div><div class="sub">CPL: $${d.ads.meta.cpl}</div></div>
+    <div class="card"><div class="label">TikTok Ads</div><div class="value">$${d.ads.tiktok.spend}</div><div class="sub">CPL: $${d.ads.tiktok.cpl}</div></div>
+    <div class="card"><div class="label">Instagram (орг.)</div><div class="value">${d.ads.instagram.calls} звонков</div><div class="sub down">$${d.ads.instagram.spend}/мес — низкая эфф.</div></div>
+  `;
+  document.getElementById('callChannelsTable').innerHTML = d.callChannels.map(c=>`<tr><td>${c.name}</td><td>${c.calls}</td><td>${c.share}%</td></tr>`).join('');
+  document.getElementById('gisTable').innerHTML = `
+    <tr><td>Позиция в выдаче</td><td><span class="badge red">${d.gis.position}</span> (было ${d.gis.positionPrev})</td></tr>
+    <tr><td>Звонки</td><td>${d.gis.calls} / мес</td></tr>
+    <tr><td>Просмотры карточки</td><td>${d.gis.views}</td></tr>
+    <tr><td>Маршруты</td><td>${d.gis.routes}</td></tr>
+    <tr><td>Отзывы / рейтинг</td><td>${d.gis.reviews} / ${d.gis.rating}</td></tr>
+  `;
+  document.getElementById('waCards').innerHTML = `
+    <div class="card"><div class="label">Входящие</div><div class="value">${d.whatsapp.incoming}</div></div>
+    <div class="card"><div class="label">Исходящие (от менеджеров)</div><div class="value">${d.whatsapp.outgoingByManagers}</div><div class="sub down">только ${(d.whatsapp.outgoingByManagers/d.whatsapp.incoming*100).toFixed(1)}%</div></div>
+    <div class="card"><div class="label">Среднее время ответа</div><div class="value">${d.whatsapp.avgResponseMin} мин</div><div class="sub down">цель ≤5 мин</div></div>
+    <div class="card"><div class="label">Обработано в 5 мин</div><div class="value">${d.whatsapp.within5minPct}%</div></div>
+  `;
+}
+
+function renderCallCenter(d){
+  if(!d){
+    document.getElementById('managersTable').innerHTML = emptyRow(5);
+    document.getElementById('missedCallsTable').innerHTML = emptyRow(4);
+    document.getElementById('missedCallsNote').textContent = '';
+    return;
+  }
+  document.getElementById('managersTable').innerHTML = d.managers.map(m=>{
+    const cls = m.conv>=70?'green':m.conv>=55?'yellow':'red';
+    return `<tr><td>${m.name}</td><td>${m.calls}</td><td><span class="badge ${cls}">${m.conv}%</span></td><td>${m.speed} сек</td><td>${m.score}/5</td></tr>`;
+  }).join('');
+  document.getElementById('missedCallsTable').innerHTML = d.missedCalls.map(c=>`
+    <tr><td>${c.phone}</td><td>${c.time}</td><td>${c.channel}</td><td><button class="btn secondary" style="padding:4px 10px;">Перезвонить</button></td></tr>
+  `).join('');
+  document.getElementById('missedCallsNote').textContent = `${d.missedCallsTotalPerMonth} недозвонов/мес не перезваниваются — критично`;
+}
+
+renderBranch();
+
+// ---- Tasks ----
+let tasks = [
+  {name:'Аудит статьи "Аутсорсинг"', owner:'КД', dept:'Управление', deadline:'2026-06-27', priority:'Высокий', done:false},
+  {name:'Обновить карточку 2ГИС', owner:'Маркетолог', dept:'Маркетинг', deadline:'2026-06-26', priority:'Высокий', done:false},
+  {name:'Обработать 347 недозвонов', owner:'РКЦ', dept:'КЦ', deadline:'2026-06-25', priority:'Высокий', done:false},
+  {name:'Запустить WA по незавершённым', owner:'Маркетолог', dept:'Маркетинг', deadline:'2026-06-28', priority:'Средний', done:false},
+  {name:'Настроить CRM (база лидов)', owner:'IT', dept:'IT', deadline:'2026-07-05', priority:'Высокий', done:false},
+  {name:'Обучение скрипту КЦ', owner:'РКЦ', dept:'КЦ', deadline:'2026-07-01', priority:'Средний', done:true},
+  {name:'Запросить 50 отзывов', owner:'Маркетолог', dept:'Маркетинг', deadline:'2026-07-08', priority:'Средний', done:false},
+];
+function renderTasks(){
+  const dept = document.getElementById('taskDeptFilter').value;
+  const status = document.getElementById('taskStatusFilter').value;
+  const search = document.getElementById('taskSearch').value.toLowerCase();
+  const filtered = tasks.filter((t,i)=>{
+    if(dept!=='all' && t.dept!==dept) return false;
+    if(status==='done' && !t.done) return false;
+    if(status==='open' && t.done) return false;
+    if(search && !t.name.toLowerCase().includes(search)) return false;
+    return true;
+  });
+  document.getElementById('tasksTable').innerHTML = filtered.map(t=>{
+    const idx = tasks.indexOf(t);
+    const overdue = !t.done && new Date(t.deadline) < new Date('2026-06-24');
+    const prClass = t.priority==='Высокий'?'red':t.priority==='Средний'?'yellow':'green';
+    return `<tr>
+      <td class="checkbox-cell"><input type="checkbox" ${t.done?'checked':''} onchange="toggleTask(${idx})"></td>
+      <td>${t.name}</td><td>${t.owner}</td><td>${t.dept}</td>
+      <td>${t.deadline}${overdue?' <span class="badge red">просрочено</span>':''}</td>
+      <td><span class="badge ${prClass}">${t.priority}</span></td>
+      <td>${t.done?'<span class="badge green">✓ Сделано</span>':'<span class="badge yellow">✗ В работе</span>'}</td>
+    </tr>`;
+  }).join('');
+  const total = tasks.length, done = tasks.filter(t=>t.done).length;
+  document.getElementById('taskProgressLabel').textContent = `Сделано ${done} из ${total} задач`;
+  document.getElementById('taskProgressFill').style.width = (total? done/total*100 : 0)+'%';
+
+  const depts = [...new Set(tasks.map(t=>t.dept))];
+  const sel = document.getElementById('taskDeptFilter');
+  const cur = sel.value;
+  sel.innerHTML = '<option value="all">Все отделы</option>' + depts.map(d=>`<option value="${d}">${d}</option>`).join('');
+  sel.value = cur;
+}
+function toggleTask(i){ tasks[i].done = !tasks[i].done; renderTasks(); }
+function addTask(){
+  const name = prompt('Название задачи:');
+  if(!name) return;
+  const owner = prompt('Ответственный:', 'КД') || '—';
+  const dept = prompt('Отдел (Управление/Маркетинг/КЦ/IT/Клиника):', 'Управление') || 'Управление';
+  const deadline = prompt('Дедлайн (YYYY-MM-DD):', '2026-07-01') || '2026-07-01';
+  tasks.push({name, owner, dept, deadline, priority:'Средний', done:false});
+  renderTasks();
+}
+['taskDeptFilter','taskStatusFilter'].forEach(id=>document.getElementById(id).addEventListener('change', renderTasks));
+document.getElementById('taskSearch').addEventListener('input', renderTasks);
+renderTasks();
+
+// ---- Upload ----
+const uploadBranchSelect = document.getElementById('uploadBranchSelect');
+uploadBranchSelect.innerHTML = BRANCHES.map(b=>`<option value="${b.id}">${b.name}</option>`).join('');
+const uploadZone = document.getElementById('uploadZone');
+const fileInput = document.getElementById('fileInput');
+const uploadHistory = document.getElementById('uploadHistory');
+let uploads = [];
+function renderUploads(){
+  uploadHistory.innerHTML = uploads.map(u=>`<li>📄 ${u.name} — <b>${u.branch}</b> — ${u.date} <small class="muted">(${u.size} КБ)</small></li>`).join('');
+}
+function handleFiles(files){
+  const branchName = (BRANCHES.find(b=>b.id===uploadBranchSelect.value)||{}).name || uploadBranchSelect.value;
+  [...files].forEach(f=>{
+    uploads.unshift({name:f.name, branch:branchName, date:new Date().toLocaleString('ru-RU'), size:(f.size/1024).toFixed(1)});
+  });
+  renderUploads();
+}
+uploadZone.addEventListener('click', ()=>fileInput.click());
+fileInput.addEventListener('change', e=>handleFiles(e.target.files));
+['dragover','dragenter'].forEach(ev=>uploadZone.addEventListener(ev, e=>{e.preventDefault(); uploadZone.classList.add('drag');}));
+['dragleave','drop'].forEach(ev=>uploadZone.addEventListener(ev, e=>{e.preventDefault(); uploadZone.classList.remove('drag');}));
+uploadZone.addEventListener('drop', e=>{ if(e.dataTransfer.files.length) handleFiles(e.dataTransfer.files); });
+
+function exportInfo(){
+  alert('Экспорт в PDF/Excel — заглушка для прототипа. В реальной системе раздел будет экспортироваться одной кнопкой (FR в разделе "Нефункциональные требования").');
+}
+</script>
+</body>
+</html>
