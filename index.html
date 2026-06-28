@@ -315,71 +315,49 @@ document.querySelectorAll('#nav button').forEach(btn=>{
   });
 });
 
-// ---- Branches (из rstom.kz, 7 точек: Алматы x6 + Астана) ----
+// ---- Branches (реальные названия из файла "Копия Рахат статистика.xlsx") ----
 const BRANCHES = [
-  {id:'chaikovskogo', name:'Чайковского, 15а (Алматы)'},
-  {id:'alfarabi',      name:'Аль-Фараби 17, Нурлы-Тау 4Б (Алматы)'},
-  {id:'abaya',         name:'Абая, 58А (Алматы)'},
-  {id:'taugul',        name:'Таугуль, 46/1 (Алматы)'},
-  {id:'zhetysu',       name:'Жетысу-3, 2а (Алматы)'},
-  {id:'zorge',         name:'Р. Зорге, 8а (Алматы)'},
-  {id:'astana',        name:'ЖК "Москва" (Астана)'},
+  {id:'abaya',         name:'Абая-Манаса'},
+  {id:'almaty1',       name:'Алматы1'},
+  {id:'astana',        name:'Астана'},
+  {id:'zhetysu',       name:'Жетысу'},
+  {id:'nurpytau',      name:'Нурпытау'},
+  {id:'taugul',        name:'Таугуль'},
+  {id:'chaikovskogo',  name:'Чайковского'},
 ];
 
-// Данные есть только по филиалу "Абая" (из PRD/выгрузок на рабочем столе).
-// Остальные филиалы — null, пока не загружены реальные файлы.
-const BRANCH_DATA = {
-  abaya: {
-    revenueFact: 38.2, revenuePlan: 43.5,
-    primaryFact: 156, primaryTarget: 203,
-    funnelConv: 55.6, ebitda: 21, chairsLoadPct: 23.5, gisPosition: 166, gisPositionPrev: 221,
-    revenueByDirection: [
-      {name:'Терапия', value:9.8, margin:42}, {name:'Ортопедия', value:11.2, margin:55},
-      {name:'Имплантация', value:8.4, margin:48}, {name:'Ортодонтия', value:5.1, margin:38},
-      {name:'Хирургия', value:2.6, margin:35}, {name:'Рентген', value:1.1, margin:60},
-    ],
+// Источник: "Копия Рахат статистика.xlsx", лист "Данные" (свод по заявкам/воронке/выручке).
+// Поля, которых нет в файле (EBITDA, загрузка кресел, 2ГИС, маркетинг, колл-центр KPI, врачи) — null/[],
+// разделы дашборда покажут "нет данных" только там, где данных действительно не хватает.
+function makeBranch(requests, failed, clientsRequest, completed, paidServices, sumRevenue, firstVisit, firstPayment, pctPrimary, followUpVisit, repeatPayment){
+  return {
+    revenueFact: +(sumRevenue/1e6).toFixed(1), revenuePlan: null,
+    primaryFact: firstPayment, primaryTarget: null,
+    funnelConv: pctPrimary, ebitda: null, chairsLoadPct: null, gisPosition: null, gisPositionPrev: null,
+    requests, failedRequests: failed, clientsRequest, completedRequests: completed, paidServices,
+    revenueByDirection: [],
     funnelSteps: [
-      {name:'Заявки', value:1240}, {name:'Состоявшиеся', value:980},
-      {name:'Первичные записи', value:702}, {name:'Первичные оплаты', value:390},
-      {name:'Повторные', value:610},
+      {name:'Заявки', value:requests}, {name:'Состоявшиеся', value:completed},
+      {name:'Первая запись', value:firstVisit}, {name:'Первая оплата', value:firstPayment},
+      {name:'Повторная оплата', value:repeatPayment},
     ],
-    doctors: [
-      {name:'Иванова А.С.', records:62, paid:46}, {name:'Сериков Б.К.', records:54, paid:41},
-      {name:'Балташев Азиз', records:8, paid:3}, {name:'Нурланова Д.Е.', records:71, paid:52},
-      {name:'Касымов Р.Т.', records:49, paid:30},
-    ],
-    unfinished: [
-      {name:'Ахметова С.', days:25, status:'не начал'}, {name:'Тулегенов М.', days:45, status:'прервал'},
-      {name:'Жанбекова К.', days:72, status:'не начал'}, {name:'Сатыбалдиев Е.', days:95, status:'отказался'},
-      {name:'Омарова Г.', days:33, status:'прервал'},
-    ],
-    chairs: [
-      {name:'Иванова А.С.', hours:160, schedule:78, actual:52}, {name:'Сериков Б.К.', hours:150, schedule:64, actual:41},
-      {name:'Балташев Азиз', hours:140, schedule:12, actual:0.3}, {name:'Нурланова Д.Е.', hours:170, schedule:81, actual:58},
-      {name:'Касымов Р.Т.', hours:155, schedule:55, actual:34},
-    ],
-    lostChairRevenue: 18.6,
-    ads:{google:{spend:540, cpl:14.2}, meta:{spend:480, cpl:19.8}, tiktok:{spend:310, cpl:26.5}, instagram:{calls:14, spend:654}},
-    callChannels: [
-      {name:'2ГИС', calls:412, share:34}, {name:'Google Maps', calls:298, share:25},
-      {name:'Сайт', calls:210, share:17}, {name:'Instagram', calls:14, share:1},
-      {name:'Колл-центр (повторные)', calls:180, share:15}, {name:'Прочие', calls:96, share:8},
-    ],
-    gis:{position:166, positionPrev:221, calls:412, views:3210, routes:540, reviews:112, rating:4.6},
-    whatsapp:{incoming:903, outgoingByManagers:24, avgResponseMin:9, within5minPct:41},
-    managers: [
-      {name:'Айгерим С.', calls:312, conv:68, speed:14, score:4.4},
-      {name:'Данияр К.', calls:280, conv:51, speed:22, score:3.6},
-      {name:'Жанна Т.', calls:298, conv:74, speed:11, score:4.8},
-    ],
-    missedCalls: [
-      {phone:'+7 701 *** 22 14', time:'сегодня, 10:42', channel:'2ГИС'},
-      {phone:'+7 707 *** 88 03', time:'сегодня, 11:15', channel:'Google Maps'},
-      {phone:'+7 747 *** 41 90', time:'вчера, 17:02', channel:'Сайт'},
-    ],
-    missedCallsTotalPerMonth: 347,
-  },
+    doctors: [], unfinished: [], chairs: [], lostChairRevenue: null,
+    ads: null, callChannels: [], gis: null, whatsapp: null, managers: [], missedCalls: [], missedCallsTotalPerMonth: null,
+  };
+}
+
+const BRANCH_DATA = {
+  abaya:        makeBranch(10629, 2071, 5388, 8558, 5233, 279516080, 1448, 753, 52,   406, 294),
+  almaty1:      makeBranch(6191,  740,  3880, 5451, 3776, 162418981, 1053, 751, 71.3, 315, 210),
+  astana:       makeBranch(7931,  1480, 4661, 6451, 4643, 193564905, 1006, 708, 70.4, 338, 242),
+  zhetysu:      makeBranch(8780,  1720, 5455, 7060, 4913, 176132074, 1361, 820, 60.2, 362, 223),
+  nurpytau:     makeBranch(7456,  414,  4293, 7042, 4582, 238671839, 718,  459, 63.9, 211, 168),
+  taugul:       makeBranch(5686,  1078, 3393, 4608, 2942, 135497794, 930,  563, 60.5, 241, 175),
+  chaikovskogo: makeBranch(14374, 2943, 7340, 11431,7879, 457201408, 1915, 1178,61.5, 577, 451),
 };
+
+// Свод "Итого" по всем 7 филиалам (строка "Итого" из файла)
+const TOTAL_DATA = makeBranch(61047, 10446, 34410, 50601, 33968, 1643003081, 8431, 5232, 62.1, 2450, 1763);
 
 let currentBranch = 'abaya';
 
@@ -396,18 +374,13 @@ function pctDelta(fact, plan){ return Math.round((fact-plan)/plan*100); }
 function renderBranch(){
   const branchMeta = BRANCHES.find(b=>b.id===currentBranch);
   const label = currentBranch==='__all__' ? 'Все 7 филиалов (свод)' : (branchMeta ? branchMeta.name : currentBranch);
-  const d = currentBranch==='__all__' ? BRANCH_DATA.abaya : BRANCH_DATA[currentBranch];
-  const hasData = !!d;
+  const d = currentBranch==='__all__' ? TOTAL_DATA : BRANCH_DATA[currentBranch];
 
   document.getElementById('dashBranchLabel').textContent = '— ' + label;
   const banner = document.getElementById('noDataBanner');
-  if(!hasData){
-    banner.style.display = 'block';
-    document.getElementById('noDataBranchName').textContent = label;
-  } else {
-    banner.style.display = currentBranch==='__all__' ? 'block' : 'none';
-    if(currentBranch==='__all__') document.getElementById('noDataBranchName').textContent = 'остальных 6 точек (показан только филиал Абая как пример)';
-  }
+  banner.style.display = 'block';
+  document.getElementById('noDataBranchName').textContent =
+    'этого раздела (EBITDA, загрузка кресел, 2ГИС, маркетинг, колл-центр, врачи) — есть только воронка заявок и выручка из файла «Копия Рахат статистика.xlsx»';
 
   renderDashboard(d);
   renderFunnel(d);
@@ -416,7 +389,8 @@ function renderBranch(){
   renderCallCenter(d);
 }
 
-function emptyRow(cols){ return `<tr><td colspan="${cols}" style="color:var(--muted); text-align:center; padding:20px;">Нет данных — загрузите файлы для этого филиала</td></tr>`; }
+function val(v, suffix=''){ return (v===null || v===undefined) ? '—' : v+suffix; }
+function emptyRow(cols){ return `<tr><td colspan="${cols}" style="color:var(--muted); text-align:center; padding:20px;">Нет данных — загрузите файлы для этого раздела</td></tr>`; }
 
 function renderDashboard(d){
   if(!d){
@@ -426,31 +400,24 @@ function renderDashboard(d){
     document.getElementById('revenueBars').innerHTML = '<small class="muted">Нет данных</small>';
     return;
   }
-  const revDelta = pctDelta(d.revenueFact, d.revenuePlan);
-  const primDelta = pctDelta(d.primaryFact, d.primaryTarget);
+  const revDelta = (d.revenuePlan!=null) ? pctDelta(d.revenueFact, d.revenuePlan) : null;
+  const primDelta = (d.primaryTarget!=null) ? pctDelta(d.primaryFact, d.primaryTarget) : null;
   document.getElementById('dashCards').innerHTML = `
-    <div class="card"><div class="label">Выручка (факт/план)</div><div class="value">${fmtM(d.revenueFact)}</div>
-      <div class="sub ${revDelta<0?'down':'up'}">${revDelta<0?'▼':'▲'} ${revDelta}% от плана (${fmtM(d.revenuePlan)})</div></div>
-    <div class="card"><div class="label">Первичные пациенты</div><div class="value">${d.primaryFact} <small class="muted" style="font-size:14px;">/ ${d.primaryTarget}</small></div>
-      <div class="sub ${primDelta<0?'down':'up'}">${primDelta<0?'▼':'▲'} ${primDelta}% от цели</div></div>
-    <div class="card"><div class="label">Конверсия воронки</div><div class="value">${d.funnelConv}%</div><div class="sub down">▼ цель ≥70%</div></div>
-    <div class="card"><div class="label">EBITDA</div><div class="value">${d.ebitda}%</div><div class="sub down">▼ цель ≥35%</div></div>
-    <div class="card"><div class="label">Загрузка кресел</div><div class="value">${d.chairsLoadPct}%</div><div class="sub down">▼ цель ≥40%</div></div>
-    <div class="card"><div class="label">Позиция в 2ГИС</div><div class="value">${d.gisPosition}</div><div class="sub down">▼ цель ≤80 (было ${d.gisPositionPrev})</div></div>
+    <div class="card"><div class="label">Выручка</div><div class="value">${fmtM(d.revenueFact)}</div>
+      <div class="sub">${d.revenuePlan!=null ? (revDelta<0?'▼':'▲')+' '+revDelta+'% от плана ('+fmtM(d.revenuePlan)+')' : 'плана нет в файле'}</div></div>
+    <div class="card"><div class="label">Первичные оплаты</div><div class="value">${d.primaryFact}${d.primaryTarget!=null ? ` <small class="muted" style="font-size:14px;">/ ${d.primaryTarget}</small>` : ''}</div>
+      <div class="sub">${d.primaryTarget!=null ? (primDelta<0?'▼':'▲')+' '+primDelta+'% от цели' : `из ${d.requests} заявок`}</div></div>
+    <div class="card"><div class="label">% первичных продаж</div><div class="value">${d.funnelConv}%</div><div class="sub down">цель ≥70%</div></div>
+    <div class="card"><div class="label">EBITDA</div><div class="value">${val(d.ebitda,'%')}</div><div class="sub">нет данных</div></div>
+    <div class="card"><div class="label">Загрузка кресел</div><div class="value">${val(d.chairsLoadPct,'%')}</div><div class="sub">нет данных</div></div>
+    <div class="card"><div class="label">Позиция в 2ГИС</div><div class="value">${val(d.gisPosition)}</div><div class="sub">нет данных</div></div>
   `;
   document.getElementById('alertsTable').innerHTML = `
-    <tr><td>Выручка</td><td>${fmtM(d.revenueFact)}</td><td>${fmtM(d.revenuePlan)}</td><td><span class="badge red">${revDelta}%</span></td></tr>
-    <tr><td>Первичные пациенты</td><td>${d.primaryFact}</td><td>${d.primaryTarget}</td><td><span class="badge red">${primDelta}%</span></td></tr>
-    <tr><td>EBITDA</td><td>${d.ebitda}%</td><td>35%</td><td><span class="badge red">${pctDelta(d.ebitda,35)}%</span></td></tr>
+    <tr><td>Неудачные заявки</td><td>${d.failedRequests}</td><td>—</td><td><span class="badge yellow">${Math.round(d.failedRequests/d.requests*100)}% от всех заявок</span></td></tr>
+    <tr><td>Заявка → состоялась</td><td>${Math.round(d.completedRequests/d.requests*100)}%</td><td>—</td><td><span class="badge yellow">${d.completedRequests} из ${d.requests}</span></td></tr>
+    <tr><td>% первичных продаж</td><td>${d.funnelConv}%</td><td>70%</td><td><span class="badge ${d.funnelConv>=70?'green':'red'}">${pctDelta(d.funnelConv,70)}%</span></td></tr>
   `;
-  const maxRev = Math.max(...d.revenueByDirection.map(x=>x.value));
-  document.getElementById('revenueBars').innerHTML = d.revenueByDirection.map(x=>`
-    <div class="bar-row">
-      <div style="width:110px; font-size:13px;">${x.name}</div>
-      <div class="bar-track"><div class="bar-fill" style="width:${(x.value/maxRev*100).toFixed(0)}%; background:var(--accent);"></div></div>
-      <div style="width:110px; font-size:12px; color:var(--muted); text-align:right;">${x.value}М ₸ · маржа ${x.margin}%</div>
-    </div>
-  `).join('');
+  document.getElementById('revenueBars').innerHTML = '<small class="muted">В файле нет разбивки выручки по направлениям (Терапия/Ортопедия/...) — загрузите детальный отчёт, чтобы заполнить этот график.</small>';
 }
 
 function renderFunnel(d){
@@ -464,17 +431,20 @@ function renderFunnel(d){
     const pct = i===0 ? 100 : Math.round(s.value/d.funnelSteps[0].value*100);
     return `<div class="funnel-step" style="width:${100-i*8}%;"><span>${s.name} — ${s.value}</span><span class="pct">${pct}%</span></div>`;
   }).join('');
-  document.getElementById('doctorsConvTable').innerHTML = d.doctors.map(doc=>{
+  document.getElementById('doctorsConvTable').innerHTML = d.doctors.length ? d.doctors.map(doc=>{
     const conv = Math.round(doc.paid/doc.records*100);
     const cls = conv>=70?'green':conv>=40?'yellow':'red';
     return `<tr><td>${doc.name}</td><td>${doc.records}</td><td>${doc.paid}</td><td><span class="badge ${cls}">${conv}%</span></td></tr>`;
-  }).join('');
+  }).join('') : emptyRow(4);
   renderUnfinished('all', d);
   document.getElementById('filterDays').onchange = e=>renderUnfinished(e.target.value, d);
 }
 
 function renderUnfinished(filter, d){
-  if(!d) return;
+  if(!d || !d.unfinished.length){
+    document.getElementById('unfinishedTable').innerHTML = emptyRow(4);
+    return;
+  }
   const filtered = d.unfinished.filter(p=>{
     if(filter==='all') return true;
     if(filter==='30') return p.days<=30;
@@ -494,7 +464,7 @@ function statusBadge(v){
 }
 
 function renderChairs(d){
-  if(!d){
+  if(!d || !d.chairs || !d.chairs.length){
     document.getElementById('chairsTable').innerHTML = emptyRow(5);
     document.getElementById('lostChairRevenue').textContent = '—';
     return;
@@ -506,7 +476,7 @@ function renderChairs(d){
 }
 
 function renderMarketing(d){
-  if(!d){
+  if(!d || !d.ads){
     document.getElementById('adsCards').innerHTML = ['Google Ads','Meta Ads','TikTok Ads','Instagram (орг.)']
       .map(l=>`<div class="card"><div class="label">${l}</div><div class="value">—</div></div>`).join('');
     document.getElementById('callChannelsTable').innerHTML = emptyRow(3);
@@ -538,16 +508,19 @@ function renderMarketing(d){
 }
 
 function renderCallCenter(d){
-  if(!d){
+  if(!d || !d.managers || !d.managers.length){
     document.getElementById('managersTable').innerHTML = emptyRow(5);
+  } else {
+    document.getElementById('managersTable').innerHTML = d.managers.map(m=>{
+      const cls = m.conv>=70?'green':m.conv>=55?'yellow':'red';
+      return `<tr><td>${m.name}</td><td>${m.calls}</td><td><span class="badge ${cls}">${m.conv}%</span></td><td>${m.speed} сек</td><td>${m.score}/5</td></tr>`;
+    }).join('');
+  }
+  if(!d || !d.missedCalls || !d.missedCalls.length){
     document.getElementById('missedCallsTable').innerHTML = emptyRow(4);
-    document.getElementById('missedCallsNote').textContent = '';
+    document.getElementById('missedCallsNote').textContent = d ? `Неудачных заявок за период: ${d.failedRequests} — нет детализации по номерам` : '';
     return;
   }
-  document.getElementById('managersTable').innerHTML = d.managers.map(m=>{
-    const cls = m.conv>=70?'green':m.conv>=55?'yellow':'red';
-    return `<tr><td>${m.name}</td><td>${m.calls}</td><td><span class="badge ${cls}">${m.conv}%</span></td><td>${m.speed} сек</td><td>${m.score}/5</td></tr>`;
-  }).join('');
   document.getElementById('missedCallsTable').innerHTML = d.missedCalls.map(c=>`
     <tr><td>${c.phone}</td><td>${c.time}</td><td>${c.channel}</td><td><button class="btn secondary" style="padding:4px 10px;">Перезвонить</button></td></tr>
   `).join('');
