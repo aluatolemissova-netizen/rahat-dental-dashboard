@@ -187,6 +187,7 @@
     <!-- CHAIRS -->
     <section class="view" id="view-chairs">
       <h2>Загрузка кресел</h2>
+      <div class="grid" id="chairsSummaryCards"></div>
       <div class="panel">
         <h3>Загрузка по врачам</h3>
         <table>
@@ -295,7 +296,7 @@
           <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" style="display:none">
         </div>
         <ul class="upload-list" id="uploadHistory"></ul>
-        <small class="muted">Сейчас реальные данные загружены только для филиала «Абая, 58А». Для остальных 6 точек загрузи файлы — после загрузки замени значения в <code>BRANCH_DATA</code> в index.html.</small>
+        <small class="muted">Сейчас по всем 7 филиалам загружены: воронка заявок, выручка (май 2026 + рост YTD), загрузка кресел, средний чек, выручка по направлениям. Не хватает: EBITDA, план/факт, 2ГИС, маркетинг, KPI колл-центра, данные по врачам — донеси эти файлы, и я добавлю их в <code>BRANCH_DATA</code> в index.html.</small>
       </div>
     </section>
 
@@ -315,20 +316,20 @@ document.querySelectorAll('#nav button').forEach(btn=>{
   });
 });
 
-// ---- Branches (реальные названия из файла "Копия Рахат статистика.xlsx") ----
+// ---- Branches: канонические названия из Google Sheet "УПР 2026г"/"Загрузка кресел" ----
+// (id "zorge" = столбец "Зорге"/"Алматы-1" в разных листах — в обоих файлах сеть всегда из 7 точек,
+//  поэтому это, по всей видимости, один и тот же филиал под двумя названиями в разных отчётах)
 const BRANCHES = [
-  {id:'abaya',         name:'Абая-Манаса'},
-  {id:'almaty1',       name:'Алматы1'},
+  {id:'abaya',         name:'Абая, 58'},
+  {id:'zorge',         name:'Зорге / Алматы-1'},
   {id:'astana',        name:'Астана'},
   {id:'zhetysu',       name:'Жетысу'},
-  {id:'nurpytau',      name:'Нурпытау'},
+  {id:'nurlytau',      name:'Нурлы-Тау'},
   {id:'taugul',        name:'Таугуль'},
   {id:'chaikovskogo',  name:'Чайковского'},
 ];
 
-// Источник: "Копия Рахат статистика.xlsx", лист "Данные" (свод по заявкам/воронке/выручке).
-// Поля, которых нет в файле (EBITDA, загрузка кресел, 2ГИС, маркетинг, колл-центр KPI, врачи) — null/[],
-// разделы дашборда покажут "нет данных" только там, где данных действительно не хватает.
+// Воронка/заявки — из "Копия Рахат статистика.xlsx".
 function makeBranch(requests, failed, clientsRequest, completed, paidServices, sumRevenue, firstVisit, firstPayment, pctPrimary, followUpVisit, repeatPayment){
   return {
     revenueFact: +(sumRevenue/1e6).toFixed(1), revenuePlan: null,
@@ -343,21 +344,88 @@ function makeBranch(requests, failed, clientsRequest, completed, paidServices, s
     ],
     doctors: [], unfinished: [], chairs: [], lostChairRevenue: null,
     ads: null, callChannels: [], gis: null, whatsapp: null, managers: [], missedCalls: [], missedCallsTotalPerMonth: null,
+    // ниже — поля из Google Sheet "Копия Рахат — управленческий отчёт" (УПР 2026г, 2.1, 2.4, 2.5, 2.3, "Загрузка кресел")
+    revenueFactMay2026: null, ytdGrowthPct: null, chairsCount: null, revenuePerChairYtd: null, avgCheckMay2026: null,
   };
 }
 
 const BRANCH_DATA = {
   abaya:        makeBranch(10629, 2071, 5388, 8558, 5233, 279516080, 1448, 753, 52,   406, 294),
-  almaty1:      makeBranch(6191,  740,  3880, 5451, 3776, 162418981, 1053, 751, 71.3, 315, 210),
+  zorge:        makeBranch(6191,  740,  3880, 5451, 3776, 162418981, 1053, 751, 71.3, 315, 210),
   astana:       makeBranch(7931,  1480, 4661, 6451, 4643, 193564905, 1006, 708, 70.4, 338, 242),
   zhetysu:      makeBranch(8780,  1720, 5455, 7060, 4913, 176132074, 1361, 820, 60.2, 362, 223),
-  nurpytau:     makeBranch(7456,  414,  4293, 7042, 4582, 238671839, 718,  459, 63.9, 211, 168),
+  nurlytau:     makeBranch(7456,  414,  4293, 7042, 4582, 238671839, 718,  459, 63.9, 211, 168),
   taugul:       makeBranch(5686,  1078, 3393, 4608, 2942, 135497794, 930,  563, 60.5, 241, 175),
   chaikovskogo: makeBranch(14374, 2943, 7340, 11431,7879, 457201408, 1915, 1178,61.5, 577, 451),
 };
 
-// Свод "Итого" по всем 7 филиалам (строка "Итого" из файла)
+// Свод "Итого" по всем 7 филиалам (строка "Итого" из первого файла)
 const TOTAL_DATA = makeBranch(61047, 10446, 34410, 50601, 33968, 1643003081, 8431, 5232, 62.1, 2450, 1763);
+
+// ---- Доп. данные из Google Sheet (УПР 2026г, май 2026; 2.1; 2.4; 2.5; 2.3; "Загрузка кресел") ----
+// revenueFactMay2026 (выручка за май 2026, млн ₸), ytdGrowthPct (рост 5 мес. 2026 vs 5 мес. 2025, %),
+// chairsCount (кол-во кресел), revenuePerChairYtd (выручка на 1 кресло за 5 мес. 2026, млн ₸),
+// chairsLoadPct (загрузка кресел %, май 2026), avgCheckMay2026 (средний чек, ₸), revenueByDirection (YTD, млн ₸)
+Object.assign(BRANCH_DATA.chaikovskogo, {
+  revenueFactMay2026: 76.4, ytdGrowthPct: -6.2, chairsCount: 16, revenuePerChairYtd: 24.2,
+  chairsLoadPct: 44.9, avgCheckMay2026: null,
+  revenueByDirection: [
+    {name:'Терапия', value:526.1, share:50.4}, {name:'Ортопедия', value:303.2, share:29.1},
+    {name:'Имплантация', value:135.9, share:13.0}, {name:'Хирургия', value:40.1, share:3.8},
+    {name:'Рентген', value:38.0, share:3.6},
+  ],
+});
+Object.assign(BRANCH_DATA.nurlytau, {
+  revenueFactMay2026: 43.7, ytdGrowthPct: 18.5, chairsCount: 9, revenuePerChairYtd: 22.2,
+  chairsLoadPct: 38.0, avgCheckMay2026: 55512,
+});
+Object.assign(BRANCH_DATA.abaya, {
+  revenueFactMay2026: 41.2, ytdGrowthPct: 21.1, chairsCount: 10, revenuePerChairYtd: 22.9,
+  chairsLoadPct: 49.9, avgCheckMay2026: 47639,
+});
+Object.assign(BRANCH_DATA.taugul, {
+  revenueFactMay2026: 19.3, ytdGrowthPct: 18.7, chairsCount: 7, revenuePerChairYtd: 15.8,
+  chairsLoadPct: 27.4, avgCheckMay2026: 43368,
+  revenueByDirection: [
+    {name:'Терапия', value:153.1, share:57.8}, {name:'Ортопедия', value:61.0, share:23.0},
+    {name:'Имплантация', value:24.6, share:9.3}, {name:'Хирургия', value:17.5, share:6.6},
+    {name:'Рентген', value:8.9, share:3.4},
+  ],
+});
+Object.assign(BRANCH_DATA.zhetysu, {
+  revenueFactMay2026: 24.2, ytdGrowthPct: 10.1, chairsCount: 8, revenuePerChairYtd: 17.9,
+  chairsLoadPct: 39.6, avgCheckMay2026: 33164,
+  revenueByDirection: [
+    {name:'Терапия', value:209.0, share:58.2}, {name:'Ортопедия', value:81.3, share:22.7},
+    {name:'Имплантация', value:43.9, share:12.2}, {name:'Хирургия', value:8.5, share:2.4},
+    {name:'Рентген', value:16.2, share:4.5},
+  ],
+});
+Object.assign(BRANCH_DATA.zorge, {
+  revenueFactMay2026: 22.0, ytdGrowthPct: 8.3, chairsCount: 9, revenuePerChairYtd: 14.9,
+  chairsLoadPct: 26.6, avgCheckMay2026: 34480,
+  revenueByDirection: [
+    {name:'Терапия', value:164.2, share:47.2}, {name:'Ортопедия', value:99.5, share:28.6},
+    {name:'Имплантация', value:48.3, share:13.9}, {name:'Хирургия', value:19.6, share:5.6},
+    {name:'Рентген', value:16.1, share:4.6},
+  ],
+});
+Object.assign(BRANCH_DATA.astana, {
+  revenueFactMay2026: 32.5, ytdGrowthPct: -6.3, chairsCount: 8, revenuePerChairYtd: 19.5,
+  chairsLoadPct: 39.9, avgCheckMay2026: 47740,
+  revenueByDirection: [
+    {name:'Терапия', value:217.5, share:51.3}, {name:'Ортопедия', value:118.9, share:28.0},
+    {name:'Имплантация', value:50.4, share:11.9}, {name:'Хирургия', value:21.1, share:5.0},
+    {name:'Рентген', value:16.0, share:3.8},
+  ],
+});
+
+// Агрегаты по всем 7 филиалам для режима "Все 7 филиалов (свод)"
+TOTAL_DATA.revenueFactMay2026 = +BRANCHES.reduce((s,b)=>s+(BRANCH_DATA[b.id].revenueFactMay2026||0),0).toFixed(1);
+TOTAL_DATA.chairsCount = BRANCHES.reduce((s,b)=>s+(BRANCH_DATA[b.id].chairsCount||0),0);
+TOTAL_DATA.chairsLoadPct = +(BRANCHES.reduce((s,b)=>s+(BRANCH_DATA[b.id].chairsLoadPct||0),0)/BRANCHES.length).toFixed(1);
+TOTAL_DATA.revenuePerChairYtd = +(BRANCHES.reduce((s,b)=>s+(BRANCH_DATA[b.id].revenuePerChairYtd||0)*( BRANCH_DATA[b.id].chairsCount||0),0)/TOTAL_DATA.chairsCount).toFixed(1);
+TOTAL_DATA.ytdGrowthPct = +(BRANCHES.reduce((s,b)=>s+(BRANCH_DATA[b.id].ytdGrowthPct||0),0)/BRANCHES.length).toFixed(1);
 
 let currentBranch = 'abaya';
 
@@ -402,22 +470,35 @@ function renderDashboard(d){
   }
   const revDelta = (d.revenuePlan!=null) ? pctDelta(d.revenueFact, d.revenuePlan) : null;
   const primDelta = (d.primaryTarget!=null) ? pctDelta(d.primaryFact, d.primaryTarget) : null;
+  const hasMay = d.revenueFactMay2026!=null;
   document.getElementById('dashCards').innerHTML = `
-    <div class="card"><div class="label">Выручка</div><div class="value">${fmtM(d.revenueFact)}</div>
-      <div class="sub">${d.revenuePlan!=null ? (revDelta<0?'▼':'▲')+' '+revDelta+'% от плана ('+fmtM(d.revenuePlan)+')' : 'плана нет в файле'}</div></div>
+    <div class="card"><div class="label">Выручка (май 2026)</div><div class="value">${hasMay ? fmtM(d.revenueFactMay2026) : fmtM(d.revenueFact)}</div>
+      <div class="sub ${d.ytdGrowthPct!=null ? (d.ytdGrowthPct<0?'down':'up') : ''}">${d.ytdGrowthPct!=null ? (d.ytdGrowthPct<0?'▼':'▲')+' '+d.ytdGrowthPct+'% (5 мес. 2026 к 5 мес. 2025)' : 'нет плана в файле'}</div></div>
     <div class="card"><div class="label">Первичные оплаты</div><div class="value">${d.primaryFact}${d.primaryTarget!=null ? ` <small class="muted" style="font-size:14px;">/ ${d.primaryTarget}</small>` : ''}</div>
       <div class="sub">${d.primaryTarget!=null ? (primDelta<0?'▼':'▲')+' '+primDelta+'% от цели' : `из ${d.requests} заявок`}</div></div>
     <div class="card"><div class="label">% первичных продаж</div><div class="value">${d.funnelConv}%</div><div class="sub down">цель ≥70%</div></div>
     <div class="card"><div class="label">EBITDA</div><div class="value">${val(d.ebitda,'%')}</div><div class="sub">нет данных</div></div>
-    <div class="card"><div class="label">Загрузка кресел</div><div class="value">${val(d.chairsLoadPct,'%')}</div><div class="sub">нет данных</div></div>
+    <div class="card"><div class="label">Загрузка кресел (май 2026)</div><div class="value">${val(d.chairsLoadPct,'%')}</div><div class="sub down">цель ≥40%</div></div>
     <div class="card"><div class="label">Позиция в 2ГИС</div><div class="value">${val(d.gisPosition)}</div><div class="sub">нет данных</div></div>
   `;
   document.getElementById('alertsTable').innerHTML = `
     <tr><td>Неудачные заявки</td><td>${d.failedRequests}</td><td>—</td><td><span class="badge yellow">${Math.round(d.failedRequests/d.requests*100)}% от всех заявок</span></td></tr>
     <tr><td>Заявка → состоялась</td><td>${Math.round(d.completedRequests/d.requests*100)}%</td><td>—</td><td><span class="badge yellow">${d.completedRequests} из ${d.requests}</span></td></tr>
     <tr><td>% первичных продаж</td><td>${d.funnelConv}%</td><td>70%</td><td><span class="badge ${d.funnelConv>=70?'green':'red'}">${pctDelta(d.funnelConv,70)}%</span></td></tr>
+    ${d.chairsLoadPct!=null ? `<tr><td>Загрузка кресел</td><td>${d.chairsLoadPct}%</td><td>40%</td><td><span class="badge ${d.chairsLoadPct>=40?'green':'red'}">${pctDelta(d.chairsLoadPct,40)}%</span></td></tr>` : ''}
   `;
-  document.getElementById('revenueBars').innerHTML = '<small class="muted">В файле нет разбивки выручки по направлениям (Терапия/Ортопедия/...) — загрузите детальный отчёт, чтобы заполнить этот график.</small>';
+  if(d.revenueByDirection.length){
+    const maxRev = Math.max(...d.revenueByDirection.map(x=>x.value));
+    document.getElementById('revenueBars').innerHTML = d.revenueByDirection.map(x=>`
+      <div class="bar-row">
+        <div style="width:110px; font-size:13px;">${x.name}</div>
+        <div class="bar-track"><div class="bar-fill" style="width:${(x.value/maxRev*100).toFixed(0)}%; background:var(--accent);"></div></div>
+        <div style="width:140px; font-size:12px; color:var(--muted); text-align:right;">${x.value}М ₸ · доля ${x.share}%</div>
+      </div>
+    `).join('') + '<small class="muted">Данные YTD (накопительно с начала учёта), из листа "2.4" Google Sheet</small>';
+  } else {
+    document.getElementById('revenueBars').innerHTML = '<small class="muted">В файле нет разбивки выручки по направлениям для этого филиала.</small>';
+  }
 }
 
 function renderFunnel(d){
@@ -464,9 +545,21 @@ function statusBadge(v){
 }
 
 function renderChairs(d){
-  if(!d || !d.chairs || !d.chairs.length){
+  if(!d){
+    document.getElementById('chairsSummaryCards').innerHTML = '';
     document.getElementById('chairsTable').innerHTML = emptyRow(5);
     document.getElementById('lostChairRevenue').textContent = '—';
+    return;
+  }
+  document.getElementById('chairsSummaryCards').innerHTML = `
+    <div class="card"><div class="label">Кол-во кресел</div><div class="value">${val(d.chairsCount)}</div></div>
+    <div class="card"><div class="label">Загрузка кресел (май 2026)</div><div class="value">${val(d.chairsLoadPct,'%')}</div><div class="sub down">цель ≥40%</div></div>
+    <div class="card"><div class="label">Выручка на 1 кресло (YTD)</div><div class="value">${val(d.revenuePerChairYtd,'М ₸')}</div></div>
+    <div class="card"><div class="label">Средний чек (май 2026)</div><div class="value">${d.avgCheckMay2026!=null ? d.avgCheckMay2026.toLocaleString('ru-RU')+' ₸' : '—'}</div></div>
+  `;
+  if(!d.chairs || !d.chairs.length){
+    document.getElementById('chairsTable').innerHTML = emptyRow(5);
+    document.getElementById('lostChairRevenue').textContent = 'Нет данных — нет детализации по врачам в файле';
     return;
   }
   document.getElementById('chairsTable').innerHTML = d.chairs.map(c=>`
